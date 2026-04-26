@@ -30,6 +30,30 @@ public class TaskApiTests : IClassFixture<WebApplicationFactory<Program>>
     }
 
     [Fact]
+    public async Task CreateTask_ShouldReturn201_WhenTimestampHeaderMissing()
+    {
+        var client = _factory.CreateClient();
+
+        var req = new { userId = "user-001", title = "Task without client timestamp" };
+
+        var res = await client.PostAsJsonAsync("/api/tasks", req);
+
+        res.StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task CreateTask_ShouldReturn400_WhenOneInputIsMissing()
+    {
+         var client = _factory.CreateClient();
+
+        var req = new { userId = "user-001", title = string.Empty };
+
+        var res = await client.PostAsJsonAsync("/api/tasks", req);
+
+        res.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task ListTasks_ShouldReturnOnlyRequestedUser()
     {
         var client = _factory.CreateClient();

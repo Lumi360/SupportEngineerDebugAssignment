@@ -32,16 +32,24 @@ public static class TaskEndpoints
 
         group.MapPost("", async (HttpContext ctx, CreateTaskRequest req, AppDbContext db, ILogger<Program> logger) =>
         {
+            //validate input params at start
+            if (string.IsNullOrWhiteSpace(req.UserId) || string.IsNullOrWhiteSpace(req.Title))
+            {
+                logger.LogWarning("Invalid input detected. UserId={UserId}", req.UserId);
+                return Results.BadRequest(new { message = string.Format("{0} and {1} are required", nameof(req.UserId), nameof(req.Title)) });
+            }
+
             var clientTimestamp = ctx.Request.Headers["X-Client-Timestamp"].ToString();
             var hasTimestamp = !string.IsNullOrWhiteSpace(clientTimestamp);
             logger.LogInformation(
                 "CreateTask request UserId={UserId} Title={Title} X-Client-Timestamp present={HasTimestamp} length={Length}",
                 req?.UserId ?? "(null)", req?.Title ?? "(null)", hasTimestamp, clientTimestamp?.Length ?? 0);
 
-            var createdAt = DateTime.Parse(clientTimestamp);
 
-            if (string.IsNullOrWhiteSpace(req.UserId) || string.IsNullOrWhiteSpace(req.Title))
-                return Results.BadRequest(new { message = "userId and title are required" });
+            var createdAt = DateTime.TryParse(clientTimestamp, out var parsedTimestamp)
+                ? parsedTimestamp.ToUniversalTime()
+                : DateTime.UtcNow;
+
 
             var task = new TaskItem
             {
