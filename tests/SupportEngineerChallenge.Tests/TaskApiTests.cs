@@ -63,5 +63,25 @@ public class TaskApiTests : IClassFixture<WebApplicationFactory<Program>>
         user1!.Should().OnlyContain(t => t.UserId == "user-001");
     }
 
+    [Fact]
+    public async Task ListTasks_ShouldRespectLimitAndReturnMostRecentFirst()
+    {
+        var client = _factory.CreateClient();
+        var userId = $"test-{Guid.NewGuid():N}";
+
+        client.DefaultRequestHeaders.Add("X-Client-Timestamp", "2024-01-01T00:00:00Z");
+        await client.PostAsJsonAsync("/api/tasks", new { userId, title = "older" });
+        client.DefaultRequestHeaders.Remove("X-Client-Timestamp");
+
+        client.DefaultRequestHeaders.Add("X-Client-Timestamp", "2024-01-02T00:00:00Z");
+        await client.PostAsJsonAsync("/api/tasks", new { userId, title = "newer" });
+
+        var tasks = await client.GetFromJsonAsync<List<TaskDto>>($"/api/tasks?userId={userId}&limit=1");
+
+        tasks.Should().NotBeNull();
+        tasks!.Should().ContainSingle();
+        tasks![0].Title.Should().Be("newer");
+    }
+
     public record TaskDto(int Id, string UserId, string Title, string Status, DateTime CreatedAt, DateTime UpdatedAt);
 }
